@@ -1,0 +1,323 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX 100
+
+struct Book {
+    int id;
+    char name[50];
+    char author[50];
+    int quantity;
+};
+
+// Function declarations
+void addBook();
+void viewBooks();
+void searchBook();
+void issueBook();
+void returnBook();
+void deleteBook();
+void sortById();
+void sortByName();
+
+void clearInput() {
+    while(getchar() != '\n');
+}
+
+int main() {
+    int choice;
+
+    while(1) {
+        printf("\n===== Library Management System =====\n");
+        printf("1. Add Book\n");
+        printf("2. View Books\n");
+        printf("3. Search Book\n");
+        printf("4. Issue Book\n");
+        printf("5. Return Book\n");
+        printf("6. Delete Book\n");
+        printf("7. Sort by ID\n");
+        printf("8. Sort by Name\n");
+        printf("0. Exit\n");
+
+        printf("Enter choice: ");
+        if(scanf("%d", &choice) != 1) {
+            printf("Invalid input!\n");
+            clearInput();
+            continue;
+        }
+
+        switch(choice) {
+            case 1: addBook(); break;
+            case 2: viewBooks(); break;
+            case 3: searchBook(); break;
+            case 4: issueBook(); break;
+            case 5: returnBook(); break;
+            case 6: deleteBook(); break;
+            case 7: sortById(); break;
+            case 8: sortByName(); break;
+            case 0: exit(0);
+            default: printf("Invalid choice!\n");
+        }
+    }
+}
+
+///////////////////////////
+// ✅ FIXED ADD BOOK
+///////////////////////////
+void addBook() {
+    struct Book b;
+    FILE *fp = fopen("library.dat", "ab");
+
+    if (fp == NULL) {
+        printf("Error opening file!\n");
+        return;
+    }
+
+    printf("Enter ID: ");
+    if(scanf("%d", &b.id) != 1) {
+        printf("Invalid ID!\n");
+        clearInput();
+        fclose(fp);
+        return;
+    }
+
+    clearInput();
+
+    printf("Enter Book Name: ");
+    fgets(b.name, sizeof(b.name), stdin);
+    b.name[strcspn(b.name, "\n")] = 0;
+
+    printf("Enter Author: ");
+    fgets(b.author, sizeof(b.author), stdin);
+    b.author[strcspn(b.author, "\n")] = 0;
+
+    printf("Enter Quantity: ");
+    if(scanf("%d", &b.quantity) != 1) {
+        printf("Invalid quantity!\n");
+        clearInput();
+        fclose(fp);
+        return;
+    }
+
+    if(fwrite(&b, sizeof(b), 1, fp) != 1) {
+        printf("Error writing to file!\n");
+    } else {
+        printf("Book added successfully!\n");
+    }
+
+    fclose(fp);
+}
+
+///////////////////////////
+// 📖 VIEW BOOKS
+///////////////////////////
+void viewBooks() {
+    struct Book b;
+    FILE *fp = fopen("library.dat", "rb");
+
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    printf("\n--- Book List ---\n");
+    while(fread(&b, sizeof(b), 1, fp) == 1) {
+        printf("ID: %d | Name: %s | Author: %s | Qty: %d\n",
+               b.id, b.name, b.author, b.quantity);
+    }
+
+    fclose(fp);
+}
+
+///////////////////////////
+// 🔍 SEARCH BOOK
+///////////////////////////
+void searchBook() {
+    struct Book b;
+    int id, found = 0;
+    FILE *fp = fopen("library.dat", "rb");
+
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    printf("Enter Book ID: ");
+    scanf("%d", &id);
+
+    while(fread(&b, sizeof(b), 1, fp) == 1) {
+        if(b.id == id) {
+            printf("Found: %s by %s | Qty: %d\n", b.name, b.author, b.quantity);
+            found = 1;
+        }
+    }
+
+    if(!found) printf("Book not found!\n");
+
+    fclose(fp);
+}
+
+///////////////////////////
+// 📤 ISSUE BOOK
+///////////////////////////
+void issueBook() {
+    struct Book b;
+    int id;
+    FILE *fp = fopen("library.dat", "rb+");
+
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    printf("Enter Book ID: ");
+    scanf("%d", &id);
+
+    while(fread(&b, sizeof(b), 1, fp) == 1) {
+        if(b.id == id && b.quantity > 0) {
+            b.quantity--;
+            fseek(fp, -sizeof(b), SEEK_CUR);
+            fwrite(&b, sizeof(b), 1, fp);
+            printf("Book issued!\n");
+            fclose(fp);
+            return;
+        }
+    }
+
+    printf("Book unavailable!\n");
+    fclose(fp);
+}
+
+///////////////////////////
+// 📥 RETURN BOOK
+///////////////////////////
+void returnBook() {
+    struct Book b;
+    int id;
+    FILE *fp = fopen("library.dat", "rb+");
+
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    printf("Enter Book ID: ");
+    scanf("%d", &id);
+
+    while(fread(&b, sizeof(b), 1, fp) == 1) {
+        if(b.id == id) {
+            b.quantity++;
+            fseek(fp, -sizeof(b), SEEK_CUR);
+            fwrite(&b, sizeof(b), 1, fp);
+            printf("Book returned!\n");
+            fclose(fp);
+            return;
+        }
+    }
+
+    printf("Book not found!\n");
+    fclose(fp);
+}
+
+///////////////////////////
+// ❌ DELETE BOOK
+///////////////////////////
+void deleteBook() {
+    struct Book b;
+    int id;
+    FILE *fp = fopen("library.dat", "rb");
+    FILE *temp = fopen("temp.dat", "wb");
+
+    if (fp == NULL || temp == NULL) {
+        printf("File error!\n");
+        return;
+    }
+
+    printf("Enter Book ID: ");
+    scanf("%d", &id);
+
+    while(fread(&b, sizeof(b), 1, fp) == 1) {
+        if(b.id != id) {
+            fwrite(&b, sizeof(b), 1, temp);
+        }
+    }
+
+    fclose(fp);
+    fclose(temp);
+
+    remove("library.dat");
+    rename("temp.dat", "library.dat");
+
+    printf("Book deleted!\n");
+}
+
+///////////////////////////
+// 🔽 SORT BY ID
+///////////////////////////
+void sortById() {
+    struct Book b[MAX];
+    int count = 0, i, j;
+
+    FILE *fp = fopen("library.dat", "rb");
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    while(count < MAX && fread(&b[count], sizeof(struct Book), 1, fp) == 1) {
+        count++;
+    }
+    fclose(fp);
+
+    for(i = 0; i < count - 1; i++) {
+        for(j = 0; j < count - i - 1; j++) {
+            if(b[j].id > b[j+1].id) {
+                struct Book temp = b[j];
+                b[j] = b[j+1];
+                b[j+1] = temp;
+            }
+        }
+    }
+
+    printf("\n--- Sorted by ID ---\n");
+    for(i = 0; i < count; i++) {
+        printf("%d | %s | %s | %d\n",
+               b[i].id, b[i].name, b[i].author, b[i].quantity);
+    }
+}
+
+///////////////////////////
+// 🔤 SORT BY NAME
+///////////////////////////
+void sortByName() {
+    struct Book b[MAX];
+    int count = 0, i, j;
+
+    FILE *fp = fopen("library.dat", "rb");
+    if (fp == NULL) {
+        printf("No records found.\n");
+        return;
+    }
+
+    while(count < MAX && fread(&b[count], sizeof(struct Book), 1, fp) == 1) {
+        count++;
+    }
+    fclose(fp);
+
+    for(i = 0; i < count - 1; i++) {
+        for(j = 0; j < count - i - 1; j++) {
+            if(strcmp(b[j].name, b[j+1].name) > 0) {
+                struct Book temp = b[j];
+                b[j] = b[j+1];
+                b[j+1] = temp;
+            }
+        }
+    }
+
+    printf("\n--- Sorted by Name ---\n");
+    for(i = 0; i < count; i++) {
+        printf("%d | %s | %s | %d\n",
+               b[i].id, b[i].name, b[i].author, b[i].quantity);
+    }
+}
